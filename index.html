@@ -104,10 +104,32 @@
     setTimeout(function(){ if (pend[sis]) { delete pend[sis]; $('gcLoad').classList.remove('on'); alert('Não foi possível abrir agora. Tente de novo.'); } }, 30000);
   }
 
+  // ---- login lembrado: o app guarda a sessão aqui (o quadro do app perde tudo ao recarregar a página) ----
+  var SESS = /^mc_(token|user)$/;
+  function nosso(w){
+    for (var i = 0; i < 4 && w; i++) {
+      for (var k in frames) { if (frames[k].contentWindow === w) return true; }
+      try { if (w === w.parent) break; w = w.parent; } catch (e) { break; }
+    }
+    return false;
+  }
+
   window.addEventListener('message', function(ev){
     var host = ''; try { host = new URL(ev.origin).hostname; } catch (e) { return; }
     if (!/\.googleusercontent\.com$/.test(host)) return;
     var m = ev.data || {};
+    if (m.gc === 'sessSet') {
+      if (!nosso(ev.source) || !SESS.test(m.k)) return;
+      try { if (m.v) localStorage.setItem('gc_' + m.k, String(m.v)); else localStorage.removeItem('gc_' + m.k); } catch (e) {}
+      return;
+    }
+    if (m.gc === 'sessGet') {
+      if (!nosso(ev.source)) return;
+      var d = {};
+      (Array.isArray(m.ks) ? m.ks : []).forEach(function(k){ if (!SESS.test(k)) return; try { var x = localStorage.getItem('gc_' + k); if (x) d[k] = x; } catch (e) {} });
+      ev.source.postMessage({ gc: 'sessRes', dados: d }, ev.origin);
+      return;
+    }
     if (m.gc === 'apps') {
       portal = ev.source; apps = Array.isArray(m.apps) ? m.apps : []; nome = m.nome || '';
       if (!frames.man && atual === 'man') frames.man = frames[atual];
